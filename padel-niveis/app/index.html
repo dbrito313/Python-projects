@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Padel Níveis</title>
+<meta name="claude:search" content="Protótipo móvel de um bot de chat para clubes de padel que organiza jogos por nível (M1 a M6). O utilizador regista-se, entra num grupo, inscreve-se em jogos com jogadores simulados, simula resultados e vê o seu rating mudar. Inclui um painel de nível com gráfico de evolução e um painel do clube. Parece uma app de mensagens com fundo azul de campo de padel e botões de resposta rápida.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3f8,#0a1622);--court:#1b4f8a;--court2:#163f6e;--ball:#e2f53b;--ink:light-dark(#0f1b28,#e8eef5);
+--mute:light-dark(#5a6b7d,#93a5b8);--card:light-dark(#ffffff,#13263a);--line:light-dark(#d5dfea,#24394f);
+--me:light-dark(#d9f99d,#3b4d12);--bot:light-dark(#ffffff,#172d44);--bad:light-dark(#b42318,#ff8a80);--ok:light-dark(#1d7a3a,#7ee29b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+#app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+header{background:var(--court);color:#fff;padding:10px max(16px,env(safe-area-inset-left)) 10px max(16px,env(safe-area-inset-right));padding-top:max(10px,env(safe-area-inset-top))}
+.top{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;flex:none}
+.top h1{font-size:20px;line-height:1.05;margin:0;font-weight:800}
+.top p{margin:0;font-size:13px;opacity:.8}
+.chip{margin-left:auto;background:var(--ball);color:#13240a;border-radius:99px;padding:4px 12px;font-weight:800;font-size:15px;white-space:nowrap}
+.chip small{font-weight:600;font-size:13px}
+.meter{position:relative;height:26px;margin-top:10px;display:grid;grid-template-columns:repeat(6,1fr);border-radius:6px;overflow:hidden;border:2px solid rgba(255,255,255,.85)}
+.meter span{display:grid;place-items:center;font-size:13px;font-weight:600;color:rgba(255,255,255,.85);border-right:1px solid rgba(255,255,255,.35);background:var(--court2)}
+.meter span:last-of-type{border:0}
+.meter span.on{background:#2a6bb3;color:#fff}
+.meter i{position:absolute;top:3px;bottom:3px;background:rgba(226,245,59,.35);border-radius:4px}
+.meter b{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--ball);box-shadow:0 0 0 1px #13240a}
+nav{display:flex;background:var(--court2)}
+nav button{flex:1;min-height:44px;border:0;background:none;color:rgba(255,255,255,.75);font-weight:600;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:#fff;border-color:var(--ball)}
+main{overflow:hidden;display:grid}
+main[hidden],#side[hidden],footer[hidden]{display:none}
+.pane{overflow-y:auto;padding:16px max(16px,env(safe-area-inset-left));-webkit-overflow-scrolling:touch}
+.pane[hidden]{display:none}
+#chat{display:flex;flex-direction:column;gap:8px;background:light-dark(#e4ecf4,#0d1c2b)}
+.msg{max-width:min(86%,560px);padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 0 var(--line)}
+.msg.bot{background:var(--bot);align-self:flex-start;border-top-left-radius:4px}
+.msg.me{background:var(--me);align-self:flex-end;border-top-right-radius:4px}
+.msg.sys{align-self:center;background:none;box-shadow:none;color:var(--mute);font-size:13px;text-align:center}
+.msg.warn{border-left:4px solid var(--bad)}
+.msg time{display:block;font-size:13px;color:var(--mute);text-align:right;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;align-self:stretch;max-width:560px}
+.card h2{font-size:22px;margin:0 0 4px;line-height:1.1}
+.card p{margin:0 0 12px;color:var(--mute);font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.btn{min-height:44px;border:0;border-radius:10px;padding:10px 16px;background:var(--court);color:#fff;font-weight:800}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.full{width:100%;margin-top:14px}
+footer{background:var(--card);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom))}
+#quick{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+#quick button{flex:none;min-height:40px;border-radius:99px;border:1.5px solid var(--court);background:none;color:light-dark(var(--court),#9cc4f0);padding:6px 14px;font-weight:600;font-size:15px}
+#quick button.hot{background:var(--ball);border-color:var(--ball);color:#13240a}
+form.send{display:flex;gap:8px}
+form.send input{flex:1;border-radius:99px;padding-inline:16px}
+form.send button{width:44px;height:44px;border-radius:50%;border:0;background:var(--court);color:#fff;flex:none;display:grid;place-items:center}
+.big{font-size:48px;font-weight:800;line-height:1.05;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 16px}
+.stat b{display:block;font-size:24px}
+.stat span{font-size:13px;color:var(--mute)}
+#hist{width:100%;height:220px;display:block}
+.sec{max-width:720px;margin:0 auto 24px}
+.sec h3{font-size:18px;margin:24px 0 8px}
+.sec ol,.sec ul{padding-left:20px;margin:0}
+.sec li{margin-bottom:6px}
+.grp{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.grp div{flex:1}
+.grp small{display:block;color:var(--mute);font-size:13px}
+.tag{font-size:13px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--court);color:#fff}
+.note{font-size:13px;color:var(--mute)}
+main,#side{grid-row:3;grid-column:1}
+#side{overflow-y:auto}
+footer{grid-row:4}
+@media(min-width:900px){
+ #app{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ header{grid-column:1/-1;grid-row:1}nav{display:none}
+ main{grid-row:2;grid-column:1;border-right:1px solid var(--line)}
+ footer{grid-row:3;grid-column:1}
+ #side{grid-column:2;grid-row:2/4;padding:8px 24px}
+ #side .pane{overflow:visible}
+}
+@media(prefers-reduced-motion:no-preference){.msg.new{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <claude-header>
+ <div class="top">
+  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="#163f6e" stroke="#fff" stroke-width="2"/><path d="M20 4v32M4 20h32" stroke="#fff" stroke-width="1.5" opacity=".6"/><circle cx="27" cy="13" r="6" fill="#e2f53b"/><path d="M22 11c3 1 6 3 10 2" stroke="#13240a" stroke-width="1.2" fill="none"/></svg>
+  <div><h1>Padel Níveis</h1><p id="sub">Clube de exemplo · bot de jogos</p></div>
+  <div class="chip" id="chip">Sem nível</div>
+ </div>
+ </claude-header>
+ <div class="meter" id="meter" aria-label="Posição no intervalo de níveis"><span>M6</span><span>M5</span><span>M4</span><span>M3</span><span>M2</span><span>M1</span></div>
+</header>
+<nav role="tablist">
+ <button role="tab" id="t-chat" aria-selected="true" data-p="chat">Chat</button>
+ <button role="tab" id="t-nivel" aria-selected="false" data-p="nivel">O meu nível</button>
+ <button role="tab" id="t-clube" aria-selected="false" data-p="clube">Clube</button>
+</nav>
+<main><div class="pane" id="chat" role="log" aria-live="polite"></div></main>
+<div id="side">
+ <div class="pane" id="nivel" hidden></div>
+ <div class="pane" id="clube" hidden></div>
+</div>
+<footer id="foot">
+ <div id="quick"></div>
+ <form class="send" id="send"><input id="txt" autocomplete="off" placeholder="Escreve um comando (ex: JOGOS)" aria-label="Mensagem"><button aria-label="Enviar"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg></button></form>
+</footer>
+</div>
+
+<script>
+{
+// ------------------------------------------------------------ modelo de rating (igual ao Python)
+const BANDS=[["M6",0,1100],["M5",1100,1300],["M4",1300,1500],["M3",1500,1700],["M2",1700,1900],["M1",1900,4000]];
+const RD_NEW=200,RD_MIN=40,RD_OK=110,TOL=75,DOUBT=.5,GS=1400,QG=Math.LN10/GS,GROW=Math.sqrt((RD_NEW**2-RD_MIN**2)/365);
+const band=l=>BANDS.find(b=>b[0]===l);
+const mid=l=>{const b=band(l);return(Math.max(b[1],900)+Math.min(b[2],2100))/2};
+const levelOf=mu=>(BANDS.find(b=>mu>=b[1]&&mu<b[2])||(mu>=1900?BANDS[5]:BANDS[0]))[0];
+const canJoin=(r,l)=>{const b=band(l);return r.mu>=b[1]&&r.mu<b[2]};
+const canStay=(r,l)=>{const b=band(l),d=DOUBT*r.rd;return b[1]-TOL<=r.mu+d&&r.mu-d<b[2]+TOL};
+const gg=rd=>1/Math.sqrt(1+3*QG*QG*rd*rd/Math.PI**2);
+const share=(mu,o,ord=0)=>1/(1+10**(-gg(ord)*(mu-o)/GS));
+const team=ps=>({mu:ps.reduce((s,p)=>s+p.mu,0)/ps.length,rd:Math.sqrt(ps.reduce((s,p)=>s+p.rd**2,0)/ps.length)});
+const winProb=(a,b)=>1/(1+10**(-(team(a).mu-team(b).mu)/400));
+function update(A,B,ga,gb){
+ const n=ga+gb;
+ const up=(T,O,won)=>{const m=team(T),t=team(O),g=gg(t.rd),e=share(m.mu,t.mu,t.rd),s=won/n,d2=1/(QG*QG*g*g*n*e*(1-e)),w=1/T.length;
+  return T.map(p=>{const pre=1/(1/p.rd**2+w*w/d2);return{mu:p.mu+w*QG*pre*g*n*(s-e),rd:Math.max(Math.sqrt(pre),RD_MIN)}})};
+ return[up(A,B,ga),up(B,A,gb)];
+}
+function playSet(p){let a=0,b=0;for(;;){Math.random()<p?a++:b++;if((Math.max(a,b)>=6&&Math.abs(a-b)>=2)||Math.max(a,b)===7)return[a,b]}}
+function playMatch(p){const s=[];for(;;){s.push(playSet(p));const w=s.filter(x=>x[0]>x[1]).length;if(w===2||s.length-w===2)return s}}
+
+// ------------------------------------------------------------ mundo simulado
+const NAMES=["Rui","Inês","Tiago","Marta","Hugo","Sofia","Nuno","Carla","Pedro","Rita","Diogo","Joana","Miguel","Ana","Bruno","Leonor","André","Beatriz","Filipe","Catarina","Gonçalo","Mariana","João","Teresa","Ricardo","Vera","Luís"];
+const GROUPS=["M3","M4","M5"].map(l=>({code:"CLUBE-"+l,level:l}));
+const TIMES=["18:30","20:00","21:30"];
+let S;
+function fresh(){
+ let k=0;const bots={};
+ GROUPS.forEach(g=>{const b=band(g.level);for(let i=0;i<9;i++){const id="b"+k,skill=b[1]+25+Math.random()*(b[2]-b[1]-50);
+  bots[id]={name:NAMES[k%NAMES.length],group:g.code,skill,mu:Math.min(b[2]-10,Math.max(b[1]+10,skill+(Math.random()-.5)*40)),rd:55};k++}});
+ return{v:1,day:1,me:null,bots,games:[],nextId:1,msgs:[],tab:"chat",savedAt:0};
+}
+const me=()=>S.me;
+const P=id=>id==="me"?S.me:S.bots[id];
+const nm=id=>id==="me"?S.me.name:S.bots[id].name;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,"<b>$1</b>");
+const prov=r=>r.rd>RD_OK;
+
+function openGames(day){
+ GROUPS.forEach(g=>{for(let i=0;i<2;i++){
+  const pool=Object.keys(S.bots).filter(id=>S.bots[id].group===g.code).sort(()=>Math.random()-.5);
+  S.games.push({id:S.nextId++,group:g.code,day,time:TIMES[i+(S.nextId%2)],court:"Campo "+(1+Math.floor(Math.random()*4)),players:pool.slice(0,1+Math.floor(Math.random()*3)),status:"open"});
+ }});
+}
+function bestPairing(ids){
+ let best=null;
+ for(const p of ids.slice(1)){const a=[ids[0],p],b=ids.filter(x=>!a.includes(x));const pr=winProb(a.map(P),b.map(P));if(!best||Math.abs(pr-.5)<Math.abs(best[2]-.5))best=[a,b,pr]}
+ return best;
+}
+
+// ------------------------------------------------------------ chat
+function say(from,text,warn){S.msgs.push({from,text,day:S.day,warn:!!warn});if(S.msgs.length>160)S.msgs.splice(0,S.msgs.length-160)}
+const bot=(t,w)=>say("bot",t,w), sys=t=>say("sys",t);
+const myGame=()=>S.games.find(g=>g.status==="full"&&g.players.includes("me"));
+const myGroups=()=>S.me?S.me.groups:[];
+
+function handle(text){
+ const parts=text.trim().split(/\s+/),cmd=(parts[0]||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),a=parts.slice(1);
+ if(!S.me){bot("Primeiro regista-te no cartão acima 👆");return}
+ try{
+  switch(cmd){
+   case"AJUDA":case"OLA":bot(HELP);break;
+   case"NIVEL":cmdNivel();break;
+   case"GRUPOS":cmdGrupos();break;
+   case"ENTRAR":cmdEntrar((a[0]||"").toUpperCase());break;
+   case"JOGOS":cmdJogos();break;
+   case"JOGAR":cmdJogar(+a[0]);break;
+   case"SAIR":cmdSair(+a[0]);break;
+   case"SIMULAR":cmdSimular(+a[0]);break;
+   case"RESULTADO":cmdResultado(+a[0],a.slice(1).join(" "));break;
+   case"DIA":cmdDia();break;
+   default:bot("Não percebi. Experimenta os botões abaixo ou escreve AJUDA.");
+  }
+ }catch(e){bot("⚠️ "+e.message,true)}
+}
+const HELP=`Comandos:
+*NIVEL* – o teu rating
+*GRUPOS* – grupos do clube
+*ENTRAR CLUBE-M3* – pedir entrada
+*JOGOS* – jogos abertos
+*JOGAR 5* – inscrever no jogo 5
+*SAIR 5* – sair do jogo
+*RESULTADO 5 6-4 6-3* – os teus jogos primeiro
+*SIMULAR 5* – simular o jogo
+*DIA* – avançar um dia`;
+
+function cmdNivel(){
+ const r=me(),b=band(levelOf(r.mu));
+ bot(`*${levelOf(r.mu)}* ${prov(r)?"(provisório)":"(confirmado)"}\nRating ${r.mu.toFixed(0)} ± ${(2*r.rd).toFixed(0)}\n${r.games} jogos · ${r.wins} vitórias\nIntervalo ${b[0]}: ${b[1]}–${b[2]}`);
+}
+function cmdGrupos(){
+ bot("Grupos do clube:\n"+GROUPS.map(g=>`${myGroups().includes(g.code)?"✅":canJoin(me(),g.level)?"🟢":"🔒"} *${g.code}* (${g.level})`).join("\n")+"\n\n✅ estás lá · 🟢 podes entrar · 🔒 não é o teu nível");
+}
+function cmdEntrar(code){
+ const g=GROUPS.find(x=>x.code===code);if(!g)throw Error(`O grupo ${code||"?"} não existe. Envia GRUPOS.`);
+ if(myGroups().includes(code))throw Error(`Já estás no ${code}.`);
+ if(!canJoin(me(),g.level)){const l=levelOf(me().mu);throw Error(`O ${code} é de nível ${g.level} e o teu nível atual é ${l}. Procura um grupo ${l}.`)}
+ me().groups.push(code);
+ bot(`Aceite no *${code}*${prov(me())?" (provisório: o teu nível vai ser confirmado nos próximos jogos)":""}.\nJá podes ver os jogos: JOGOS`);
+}
+function cmdJogos(){
+ const gs=S.games.filter(g=>g.status==="open"&&myGroups().includes(g.group));
+ if(!myGroups().length)throw Error("Ainda não estás em nenhum grupo. Envia GRUPOS.");
+ if(!gs.length){bot("Não há jogos abertos nos teus grupos. Avança um dia (DIA) para o clube abrir mais.");return}
+ bot("Jogos abertos:\n"+gs.map(g=>`#${g.id} · Dia ${g.day} ${g.time} · ${g.court} · ${g.group} (${g.players.length}/4)`).join("\n")+"\n\nEnvia JOGAR <número>");
+}
+function cmdJogar(id){
+ const g=S.games.find(x=>x.id===id);if(!g)throw Error("Esse jogo não existe. Envia JOGOS.");
+ if(myGame())throw Error(`Primeiro termina o jogo #${myGame().id}.`);
+ if(g.status!=="open")throw Error("Esse jogo já não está aberto.");
+ if(!myGroups().includes(g.group))throw Error(`Primeiro pede entrada: ENTRAR ${g.group}`);
+ if(!canStay(me(),g.group.slice(6)))throw Error(`O teu nível atual (${levelOf(me().mu)}) já não corresponde a este grupo.`);
+ if(g.players.includes("me"))throw Error("Já estás inscrito.");
+ g.players.push("me");
+ bot(`Inscrito no jogo #${g.id} (${g.players.length}/4).`);
+ const pool=Object.keys(S.bots).filter(b=>S.bots[b].group===g.group&&!g.players.includes(b)).sort(()=>Math.random()-.5);
+ const add=pool.slice(0,4-g.players.length);
+ if(add.length){g.players.push(...add);sys(`${add.map(nm).join(", ")} também se ${add.length>1?"inscreveram":"inscreveu"}.`)}
+ const[A,B,pr]=bestPairing(g.players);g.a=A;g.b=B;g.status="full";
+ bot(`🎾 *Jogo #${g.id} fechado!* Dia ${g.day} ${g.time}, ${g.court}\n${A.map(nm).join(" & ")}  vs  ${B.map(nm).join(" & ")}\nEquilíbrio previsto: ${(pr*100).toFixed(0)}% / ${(100-pr*100).toFixed(0)}%\n\nDepois do jogo: SIMULAR ${g.id} ou RESULTADO ${g.id} 6-4 6-3`);
+}
+function cmdSair(id){
+ const g=S.games.find(x=>x.id===id&&x.players.includes("me"));if(!g||g.status==="done")throw Error("Não estás inscrito nesse jogo.");
+ g.players=g.players.filter(p=>p!=="me");g.status="open";delete g.a;delete g.b;
+ bot(`Saíste do jogo #${id}. Voltou a estar aberto.`);
+}
+function cmdSimular(id){
+ const g=S.games.find(x=>x.id===id);if(!g||g.status!=="full"||!g.players.includes("me"))throw Error("Não tens esse jogo por jogar.");
+ const mine=g.a.includes("me")?g.a:g.b,their=g.a.includes("me")?g.b:g.a;
+ const sk=ids=>ids.reduce((s,i)=>s+P(i).skill,0)/2;
+ const sets=playMatch(share(sk(mine),sk(their)));
+ const txt=`RESULTADO ${id} `+sets.map(s=>s.join("-")).join(" ");
+ say("me",txt);report(g,sets);
+}
+function cmdResultado(id,str){
+ const g=S.games.find(x=>x.id===id);if(!g||g.status!=="full"||!g.players.includes("me"))throw Error("Não tens esse jogo por jogar.");
+ const sets=str.split(/[\s,]+/).filter(Boolean).map(x=>{const m=x.match(/^(\d{1,2})-(\d{1,2})$/);if(!m)throw Error(`Resultado inválido: "${x}". Exemplo: 6-4 6-3`);return[+m[1],+m[2]]});
+ if(!sets.length||sets.length>3)throw Error("Indica entre 1 e 3 sets. Exemplo: 6-4 6-3");
+ if(sets.some(([a,b])=>a===b||a>20||b>20))throw Error("Há um set sem vencedor.");
+ const w=sets.filter(s=>s[0]>s[1]).length;if(w*2===sets.length)throw Error("O resultado tem de ter um vencedor.");
+ report(g,sets);
+}
+function report(g,sets){
+ const mineA=g.a.includes("me"),their=mineA?g.b:g.a;
+ bot(`Resultado registado. À espera que ${nm(their[0])} ou ${nm(their[1])} confirme.`);
+ const won=sets.filter(s=>s[0]>s[1]).length*2>sets.length;
+ // jogos: super tie-break conta como 1-0
+ let gm=0,gt=0;sets.forEach(([x,y])=>{if(Math.max(x,y)>7){x=+(x>y);y=+(y>x)}gm+=x;gt+=y});
+ sys(`✔️ ${nm(their[0])} confirmou o resultado.`);
+ const ids=[...g.a,...g.b],before=Object.fromEntries(ids.map(i=>[i,{...P(i)}]));
+ const[ga,gb]=mineA?[gm,gt]:[gt,gm];
+ const[na,nb]=update(g.a.map(P),g.b.map(P),ga,gb);
+ [...g.a.map((id,i)=>[id,na[i]]),...g.b.map((id,i)=>[id,nb[i]])].forEach(([id,r])=>{P(id).mu=r.mu;P(id).rd=r.rd});
+ g.status="done";g.sets=sets;
+ const m=me();m.games++;if(won)m.wins++;m.last=S.day;m.hist.push({d:S.day,mu:m.mu,rd:m.rd,g:g.id});
+ const dl=m.mu-before.me.mu;
+ bot(`${won?"🏆 Vitória":"Derrota"} no jogo #${g.id}.\nRating: ${m.mu.toFixed(0)} (${dl>=0?"+":""}${dl.toFixed(0)}) · nível *${levelOf(m.mu)}*${prov(m)?" (provisório)":""}\nIncerteza: ±${(2*m.rd).toFixed(0)}`);
+ if(prov(before.me)&&!prov(m))bot(`✅ O teu nível ficou *confirmado*: ${levelOf(m.mu)}.`);
+ checkGroups();
+}
+function checkGroups(){
+ const m=me();
+ for(const code of [...m.groups]){
+  const l=code.slice(6);if(canStay(m,l))continue;
+  m.groups=m.groups.filter(c=>c!==code);
+  const now=levelOf(m.mu),alt=GROUPS.find(g=>g.level===now);
+  bot(`Os teus resultados indicam nível *${now}*, por isso saíste do grupo ${code}.${alt?`\nPodes entrar no ${alt.code}: ENTRAR ${alt.code}`:""}`,true);
+  sys(`[Admin do clube] Aviso: ${m.name} já não é ${l} – removam-no do grupo de WhatsApp ${code}.`);
+ }
+}
+function cmdDia(){
+ S.day++;
+ S.games.forEach(g=>{if(g.status==="open"&&g.day<S.day)g.status="expired"});
+ const m=me();if(m.last<S.day-1)m.rd=Math.min(RD_NEW,Math.sqrt(m.rd**2+GROW**2));
+ openGames(S.day);
+ sys(`— Dia ${S.day} —`);
+ bot(`O clube abriu ${GROUPS.length*2} jogos novos. Envia JOGOS para veres os dos teus grupos.`);
+}
+
+// ------------------------------------------------------------ registo
+function register(e){
+ e.preventDefault();
+ const name=$("r-name").value.trim().slice(0,30)||"Jogador",dec=$("r-lvl").value,real=$("r-real").value;
+ const rb=band(real);
+ S.me={name,declared:dec,skill:mid(real)+(Math.random()-.5)*60,mu:mid(dec),rd:RD_NEW,games:0,wins:0,last:1,groups:[],hist:[{d:1,mu:mid(dec),rd:RD_NEW,g:0}]};
+ S.realLevel=real;
+ openGames(1);
+ say("me",`REGISTAR ${name} ${dec}`);
+ bot(`Bem-vindo/a ${name}! Começas como *${dec} provisório*.\nO teu nível real vai ser definido pelos resultados confirmados — não pelo que dizemos de nós próprios 😉`);
+ if(real!==dec)sys(`Modo teste: declaraste ${dec}, mas na simulação jogas como ${real}. Vê quantos jogos o sistema demora a perceber.`);
+ const g=GROUPS.find(x=>x.level===dec);
+ if(g)bot(`Queres entrar no grupo ${g.code}? Toca em "Entrar ${g.code}".`);
+ else bot("Este clube de exemplo só tem grupos M3, M4 e M5. Envia GRUPOS.");
+ commit();
+}
+
+// ------------------------------------------------------------ interface
+const $=id=>document.getElementById(id);
+function quick(){
+ if(!S.me)return[];
+ const g=myGame();
+ if(g)return[[`Simular jogo #${g.id}`,`SIMULAR ${g.id}`,1],["Resultado manual",`RESULTADO ${g.id} `,0,1],[`Sair do #${g.id}`,`SAIR ${g.id}`]];
+ const out=[];
+ const can=GROUPS.filter(x=>!myGroups().includes(x.code)&&canJoin(me(),x.level));
+ can.forEach(x=>out.push([`Entrar ${x.code}`,`ENTRAR ${x.code}`,!myGroups().length]));
+ const open=S.games.filter(x=>x.status==="open"&&myGroups().includes(x.group));
+ if(open.length)out.push([`Jogar #${open[0].id}`,`JOGAR ${open[0].id}`,1]);
+ if(myGroups().length)out.push(["Ver jogos","JOGOS"]);
+ out.push(["Novo dia","DIA",myGroups().length&&!open.length],["O meu nível","NIVEL"],["Grupos","GRUPOS"],["Ajuda","AJUDA"]);
+ return out;
+}
+let shown=1e9;
+function renderChat(){
+ const c=$("chat");
+ let h="";
+ if(!S.me)h+=`<form class="card" id="reg"><h2>Experimenta o bot</h2><p>Regista-te como jogador. Os outros jogadores do clube são simulados.</p>
+ <label for="r-name">O teu nome</label><input id="r-name" maxlength="30" placeholder="Nome" required>
+ <label for="r-lvl">Que nível dizes que és?</label><select id="r-lvl">${BANDS.map(b=>`<option${b[0]==="M3"?" selected":""}>${b[0]}</option>`).join("")}</select>
+ <label for="r-real">Como jogas mesmo? (só para a simulação)</label><select id="r-real">${BANDS.map(b=>`<option${b[0]==="M3"?" selected":""}>${b[0]}</option>`).join("")}</select>
+ <div class="hint">Escolhe um nível pior do que o que declaras para fazeres de "falso M3".</div>
+ <button class="btn full">Registar</button></form>`;
+ const seen=shown;shown=S.msgs.length;
+ h+=S.msgs.map((m,i)=>`<div class="msg ${m.from}${m.warn?" warn":""}${i>=seen?" new":""}">${fmt(m.text)}${m.from!=="sys"?`<time>Dia ${m.day}</time>`:""}</div>`).join("");
+ c.innerHTML=h;
+ if($("reg"))$("reg").onsubmit=register;
+ c.scrollTop=c.scrollHeight;
+ $("quick").innerHTML=quick().map((q,i)=>`<button type="button" data-i="${i}"${q[2]?' class="hot"':""}>${esc(q[0])}</button>`).join("");
+}
+function renderHeader(){
+ const m=S.me,mt=$("meter");
+ mt.querySelectorAll("i,b").forEach(x=>x.remove());
+ mt.querySelectorAll("span").forEach(s=>s.className="");
+ if(!m){$("chip").textContent="Sem nível";$("sub").textContent="Clube de exemplo · bot de jogos";return}
+ const l=levelOf(m.mu);
+ $("chip").innerHTML=`${l} <small>${prov(m)?"provisório":"confirmado"}</small>`;
+ $("sub").textContent=`${m.name} · ${m.mu.toFixed(0)} pts · Dia ${S.day}`;
+ // escala: 900..2100 para os 6 níveis (cada um 200)
+ const x=mu=>Math.max(0,Math.min(100,(mu-900)/1200*100));
+ mt.querySelectorAll("span")[BANDS.findIndex(b=>b[0]===l)].className="on";
+ const i=document.createElement("i");i.style.left=x(m.mu-2*m.rd)+"%";i.style.width=(x(m.mu+2*m.rd)-x(m.mu-2*m.rd))+"%";mt.append(i);
+ const b=document.createElement("b");b.style.left=x(m.mu)+"%";mt.append(b);
+}
+function renderNivel(){
+ const p=$("nivel"),m=S.me;
+ if(!m){p.innerHTML=`<div class="sec"><h3>Como funciona</h3>${HOW}</div>`;return}
+ const l=levelOf(m.mu);
+ p.innerHTML=`<div class="sec"><p class="big">${l}</p>
+ <div class="row"><div class="stat"><b>${m.mu.toFixed(0)}</b><span>rating</span></div><div class="stat"><b>±${(2*m.rd).toFixed(0)}</b><span>incerteza</span></div><div class="stat"><b>${m.games}</b><span>jogos</span></div><div class="stat"><b>${m.wins}</b><span>vitórias</span></div></div>
+ <p class="note">Declaraste ${esc(m.declared)}${S.realLevel!==m.declared?` · na simulação jogas como ${esc(S.realLevel)}`:""}. Grupos: ${m.groups.length?m.groups.map(esc).join(", "):"nenhum"}.</p>
+ <h3>Evolução do rating</h3><svg id="hist" role="img" aria-label="Gráfico do rating ao longo dos jogos"></svg>
+ <p class="note">A faixa clara é a incerteza: começa larga e estreita à medida que jogas.</p>
+ <h3>Como funciona</h3>${HOW}
+ <button class="btn alt" id="reset" type="button" style="margin-top:20px">Recomeçar teste</button></div>`;
+ drawHist();
+ $("reset").onclick=e=>{if(e.target.dataset.c){S=fresh();commit()}else{e.target.dataset.c=1;e.target.textContent="Tocar outra vez para apagar tudo"}};
+}
+const HOW=`<ol><li>Dizes o teu nível, mas começas como <b>provisório</b>, com incerteza alta.</li>
+<li>Cada resultado confirmado por um adversário mexe no rating. Conta a percentagem de jogos ganhos, não só a vitória.</li>
+<li>Se não és do nível do grupo, o rating sai do intervalo e o bot deixa de te aceitar nos jogos desse grupo.</li>
+<li>Só tu te inscreves, a partir do teu número. O clube não consegue meter ninguém nos jogos.</li>
+<li>As equipas são sempre equilibradas: o mais forte joga com o mais fraco.</li></ol>`;
+function drawHist(){
+ const svg=$("hist");if(!svg)return;
+ const W=svg.clientWidth||320,H=220,pad=34,h=S.me.hist;
+ const mus=h.flatMap(p=>[p.mu-2*p.rd,p.mu+2*p.rd]);
+ const lo=Math.floor((Math.min(...mus)-20)/100)*100,hi=Math.ceil((Math.max(...mus)+20)/100)*100;
+ const X=i=>pad+(h.length<2?0:i/(h.length-1))*(W-pad-10),Y=v=>10+(hi-v)/(hi-lo)*(H-40);
+ const ink=getComputedStyle(document.body).color;
+ let s="";
+ BANDS.forEach(([n,a,b],k)=>{const y1=Y(Math.min(b,hi)),y2=Y(Math.max(a,lo));if(y2<=y1)return;
+  s+=`<rect x="${pad}" y="${y1}" width="${W-pad-10}" height="${y2-y1}" fill="${k%2?"#1b4f8a":"#2a6bb3"}" opacity=".12"/><text x="${pad-6}" y="${(y1+y2)/2+4}" text-anchor="end" font-size="13" fill="currentColor" opacity=".7">${n}</text>`});
+ const up=h.map((p,i)=>`${X(i)},${Y(p.mu+2*p.rd)}`).join(" "),dn=h.map((p,i)=>`${X(i)},${Y(p.mu-2*p.rd)}`).reverse().join(" ");
+ s+=`<polygon points="${up} ${dn}" fill="#e2f53b" opacity=".45"/>`;
+ s+=`<polyline points="${h.map((p,i)=>`${X(i)},${Y(p.mu)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5"/>`;
+ h.forEach((p,i)=>s+=`<circle cx="${X(i)}" cy="${Y(p.mu)}" r="3.5" fill="currentColor"/>`);
+ s+=`<text x="${W-10}" y="${H-6}" text-anchor="end" font-size="13" fill="currentColor" opacity=".7">jogos →</text>`;
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.color=ink;svg.innerHTML=s;
+}
+function renderClube(){
+ const p=$("clube");
+ p.innerHTML=`<div class="sec"><h3>Painel do clube</h3><p class="note">Exemplo com jogadores simulados.</p>
+ ${GROUPS.map(g=>{const n=Object.values(S.bots).filter(b=>b.group===g.code).length+(myGroups().includes(g.code)?1:0);
+  return`<div class="grp"><span class="tag">${g.level}</span><div><b>${g.code}</b><small>${n} jogadores · ${S.games.filter(x=>x.group===g.code&&x.status==="open").length} jogos abertos</small></div><button class="btn alt" type="button" data-open="${g.code}">Abrir jogo</button></div>`}).join("")}
+ <h3>O que o clube não consegue fazer</h3>
+ <p class="note">Experimenta meter um amigo M5 num jogo M3 para encher o campo.</p>
+ <button class="btn" id="intrude" type="button">Inscrever o Zé (M5) no M3</button></div>`;
+}
+function render(){renderHeader();renderChat();renderNivel();renderClube();tab(S.tab||"chat",1)}
+function tab(t,quiet){
+ S.tab=t;
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.p===t));
+ const wide=matchMedia("(min-width:900px)").matches;
+ $("chat").parentElement.hidden=!wide&&t!=="chat";$("foot").hidden=!wide&&t!=="chat";
+ $("side").hidden=!wide&&t==="chat";
+ $("nivel").hidden=!wide&&t!=="nivel";$("clube").hidden=!wide&&t!=="clube";
+ if(t==="nivel")drawHist();
+}
+
+// ------------------------------------------------------------ guardar
+let db=null,docRef=null,saving=false,again=false,timer;
+function commit(){S.savedAt=Date.now();render();clearTimeout(timer);timer=setTimeout(save,700)}
+async function save(){
+ try{localStorage.setItem("padel-niveis",JSON.stringify(S))}catch{}
+ if(!docRef)return;
+ if(saving){again=true;return}
+ saving=true;try{await docRef.set(JSON.parse(JSON.stringify(S)))}catch{}saving=false;
+ if(again){again=false;save()}
+}
+function start(data){
+ S=data&&data.v?data:null;
+ if(!S){try{const l=JSON.parse(localStorage.getItem("padel-niveis"));if(l&&l.v)S=l}catch{}}
+ if(!S)S=fresh();
+ render();
+ window.claude?.hot?.snapshot?.(()=>S);
+ connect();
+}
+async function connect(){
+ try{
+  db=await window.claude?.use?.("db");const user=await window.claude?.use?.("user");
+  if(!db||!user)return;
+  const id=await user.id();if(!id)return;
+  docRef=db.doc("data/users/"+id+"/state");
+  const snap=await docRef.get();
+  if(snap.exists){const d=snap.data();if(d&&d.v&&(d.savedAt||0)>(S.savedAt||0)){S=JSON.parse(JSON.stringify(d));render()}}
+  else if(S.me)save();
+ }catch{}
+}
+
+// ------------------------------------------------------------ eventos
+$("send").onsubmit=e=>{e.preventDefault();const t=$("txt").value.trim();if(!t)return;$("txt").value="";say("me",t);handle(t);commit()};
+$("quick").onclick=e=>{const b=e.target.closest("button");if(!b)return;const q=quick()[+b.dataset.i];
+ if(q[3]){$("txt").value=q[1];$("txt").focus();return}
+ if(!q[1].startsWith("SIMULAR"))say("me",q[1]);handle(q[1]);commit()};
+document.querySelector("nav").onclick=e=>{const b=e.target.closest("button");if(b)tab(b.dataset.p)};
+$("clube").onclick=e=>{
+ const o=e.target.closest("[data-open]");
+ if(o){const code=o.dataset.open,pool=Object.keys(S.bots).filter(id=>S.bots[id].group===code);
+  S.games.push({id:S.nextId++,group:code,day:S.day,time:TIMES[2],court:"Campo "+(1+Math.floor(Math.random()*4)),players:pool.sort(()=>Math.random()-.5).slice(0,2),status:"open"});
+  sys(`O clube abriu o jogo #${S.nextId-1} no ${code}.`);commit();return}
+ if(e.target.id==="intrude"){
+  const g=S.games.find(x=>x.group==="CLUBE-M3"&&x.status==="open");
+  sys(`[Admin do clube] tentou inscrever o Zé (M5) ${g?`no jogo #${g.id}`:"num jogo M3"}.`);
+  bot("⚠️ Recusado. Só o próprio jogador se pode inscrever, a partir do número dele, e o nível do Zé (M5) não corresponde a um grupo M3. O clube pode adicioná-lo ao grupo de conversa, mas não aos jogos.",true);
+  tab("chat");commit();
+ }
+};
+const ro=new ResizeObserver(()=>{tab(S?.tab||"chat",1);drawHist()});ro.observe(document.body);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
